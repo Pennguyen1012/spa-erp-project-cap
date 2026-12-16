@@ -1,4 +1,4 @@
-// Slot grid: 15-minute slots room 09:00 to 21:00 (48 slots, index 0..47)
+// Slot grid: 15-minute slots from 09:00 to 21:00 (48 slots, index 0..47)
 const OPEN_MIN = 9 * 60;
 const CLOSE_MIN = 21 * 60;
 const SLOT_MIN = 15;
