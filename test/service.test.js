@@ -1,0 +1,153 @@
+const { test } = require("node:test");
+const assert = require("node:assert");
+const cds = require("@sap/cds");
+
+const { POST, GET } = cds.test(__dirname + "/..");
+const uid = (p, n) =>
+  `${p}0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+const T = (n) => uid(1, n),
+  C = (n) => uid(2, n),
+  S = (n) => uid(3, n),
+  R = (n) => uid(4, n);
+const DAY = "2026-12-14";
+
+const bookings = async () =>
+  (
+    await GET(
+      `/odata/v4/booking/Bookings?$filter=date eq ${DAY}&$orderby=startTime`,
+    )
+  ).data.value;
+
+test("optimizeDay (dry run) plans the seeded day without writing", async () => {
+  const { data } = await POST("/odata/v4/booking/optimizeDay", {
+    date: DAY,
+    apply: false,
+  });
+  console.log(
+    `  dry run: assigned ${data.assigned}/14, unassigned ${data.unassignedCount}, restarts ${data.restarts}`,
+  );
+  data.unassigned.forEach((u) =>
+    console.log("   unassigned", u.bookingId.slice(-2), u.reasons),
+  );
+  assert.ok(data.assigned >= 10, "most seeded bookings should be assignable");
+  const slots = (await GET("/odata/v4/booking/TherapistSlots")).data.value;
+  assert.strictEqual(slots.length, 0, "dry run must not reserve slots");
+});
+
+test("optimizeDay (apply) reserves slots and never double-books", async () => {
+  const { data } = await POST("/odata/v4/booking/optimizeDay", {
+    date: DAY,
+    apply: true,
+  });
+  assert.ok(data.assigned > 0);
+  const slots = (await GET("/odata/v4/booking/TherapistSlots")).data.value;
+  const keys = new Set(
+    slots.map((s) => `${s.therapist_ID}:${s.date}:${s.slot}`),
+  );
+  assert.strictEqual(
+    keys.size,
+    slots.length,
+    "no therapist slot is used twice",
+  );
+  const bs = (await GET("/odata/v4/booking/BedSlots")).data.value;
+  assert.strictEqual(
+    new Set(bs.map((s) => `${s.bed_ID}:${s.date}:${s.slot}`)).size,
+    bs.length,
+  );
+});
+
+test("business rules hold in the applied plan", async () => {
+  const bks = await bookings();
+  const th = (await GET("/odata/v4/booking/Therapists")).data.value;
+  const bt = (await GET("/odata/v4/booking/BookingTherapists")).data.value;
+  const rooms = (await GET("/odata/v4/booking/Rooms")).data.value;
+  for (const b of bks.filter((x) => x.status === "Confirmed")) {
+    const assigned = bt
+      .filter((x) => x.booking_ID === b.ID)
+      .map((x) => th.find((t) => t.ID === x.therapist_ID));
+    assert.strictEqual(assigned.length, b.guests, "one Lead per guest");
+    assert.ok(
+      assigned.every((t) => t.seniority !== "Trainee"),
+      "auto plan never uses a Trainee alone",
+    );
+    if (b.isVip)
+      assert.ok(
+        assigned.every(
+          (t) => t.seniority === "Advanced" || t.ID === b.requestedTherapist_ID,
+        ),
+        "VIP: Advanced, or Standard only on request",
+      );
+    if (b.genderPreference)
+      assert.ok(assigned.every((t) => t.gender === b.genderPreference));
+    const room = rooms.find((r) => r.ID === b.room_ID);
+    if (b.isVip || b.guests === 2)
+      assert.ok(room.isPrivate, "VIP and couples get a private room");
+  }
+});
+
+test("manual assign rejects a Trainee working alone", async () => {
+  const create = await POST("/odata/v4/booking/Bookings", {
+    customer_ID: C(1),
+    service_ID: S(1),
+    date: "2026-12-15",
+    startTime: "10:00:00",
+    channel: "Hotline",
+  });
+  const id = create.data.ID;
+  await assert.rejects(
+    POST(`/odata/v4/booking/Bookings(${id})/BookingService.assign`, {
+      therapists: [{ therapist: T(10), role: "Lead" }],
+      room: R(1),
+    }),
+    (e) => /Trainee/.test(JSON.stringify(e.response?.data || e.message)),
+  );
+});
+
+test("creating a booking off the 15-minute grid is rejected", async () => {
+  await assert.rejects(
+    POST("/odata/v4/booking/Bookings", {
+      customer_ID: C(1),
+      service_ID: S(1),
+      date: "2026-12-16",
+      startTime: "10:10:00",
+    }),
+    (e) => /15-minute/.test(JSON.stringify(e.response?.data || e.message)),
+  );
+});
+
+test("a new booking is auto-assigned", async () => {
+  const { data } = await POST("/odata/v4/booking/Bookings", {
+    customer_ID: C(1),
+    service_ID: S(1),
+    date: "2026-12-15",
+    startTime: "14:00:00",
+    channel: "Hotline",
+  });
+  const saved = (await GET(`/odata/v4/booking/Bookings(${data.ID})`)).data;
+  assert.strictEqual(saved.status, "Confirmed");
+  assert.ok(saved.room_ID);
+});
+
+test("reportAbsence releases the therapist and substitutes", async () => {
+  const onDay = new Set((await bookings()).map((b) => b.ID));
+  const links = async () =>
+    (await GET("/odata/v4/booking/BookingTherapists")).data.value.filter((x) =>
+      onDay.has(x.booking_ID),
+    );
+
+  const assigned = await links();
+  assert.ok(assigned.length > 0, "needs an assigned booking");
+  const busy = assigned[0].therapist_ID;
+
+  const { data } = await POST("/odata/v4/booking/reportAbsence", {
+    therapist: busy,
+    fromDate: DAY,
+    toDate: DAY,
+    reason: "Day off",
+  });
+  assert.ok(data.affected > 0, "at least one booking was affected");
+  assert.ok(
+    !(await links()).some((x) => x.therapist_ID === busy),
+    "absent therapist holds no bookings that day",
+  );
+});
