@@ -133,7 +133,7 @@ test/                    integration tests
 - [x] Domain model and seed data
 - [x] Booking creation with auto-assignment
 - [x] Manual assignment, day optimizer, and absence substitution
-- [ ] Fix the known issues
+- [x] Fix the known issues
 - [ ] Tests for cancel, manual assignment, and couple bookings
 - [ ] Authentication and roles
 - [ ] Front-desk UI with a day schedule

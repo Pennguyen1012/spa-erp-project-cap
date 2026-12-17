@@ -212,6 +212,31 @@ module.exports = class BookingService extends cds.ApplicationService {
       return { affected: affected.length, reassigned, stillUnassigned: still };
     });
 
+    // ---------- guard: schedule changes must not bypass the slot grid ----------
+    const EDITABLE = [
+      "ID",
+      "notes",
+      "depositPaid",
+      "channel",
+      "modifiedAt",
+      "modifiedBy",
+    ];
+
+    this.before("UPDATE", "Bookings", (req) => {
+      const blocked = Object.keys(req.data).filter(
+        (f) => !EDITABLE.includes(f),
+      );
+      if (blocked.length)
+        return req.reject(
+          400,
+          `Cannot edit ${blocked.join(", ")}: cancel and rebook instead`,
+        );
+    });
+
+    this.before("DELETE", "Bookings", (req) =>
+      req.reject(405, "Bookings cannot be deleted: use cancel instead"),
+    );
+
     return super.init();
   }
 };

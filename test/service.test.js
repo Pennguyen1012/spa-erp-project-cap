@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const cds = require("@sap/cds");
 
-const { POST, GET } = cds.test(__dirname + "/..");
+const { POST, GET, PATCH, DELETE } = cds.test(__dirname + "/..");
 const uid = (p, n) =>
   `${p}0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const T = (n) => uid(1, n),
@@ -150,4 +150,19 @@ test("reportAbsence releases the therapist and substitutes", async () => {
     !(await links()).some((x) => x.therapist_ID === busy),
     "absent therapist holds no bookings that day",
   );
+});
+
+test("schedule edits and deletes are blocked, notes can change", async () => {
+  const [b] = await bookings();
+  const url = `/odata/v4/booking/Bookings(${b.ID})`;
+  await assert.rejects(
+    PATCH(url, { startTime: "20:00:00" }),
+    /cancel and rebook/,
+  );
+  await assert.rejects(PATCH(url, { status: "Pending" }), /cancel and rebook/);
+  await assert.rejects(DELETE(url), /use cancel/);
+  await PATCH(url, { notes: "Window seat" });
+  const saved = (await GET(url)).data;
+  assert.strictEqual(saved.notes, "Window seat");
+  assert.strictEqual(saved.startTime, b.startTime);
 });
