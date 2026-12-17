@@ -86,7 +86,7 @@ module.exports = class BookingService extends cds.ApplicationService {
     this.after("CREATE", "Bookings", async (data, req) => {
       const s = await SELECT.one.from(E.Settings).where({ ID: 1 });
       if (s && s.autoAssign === false) return;
-      const r = await plan(data.date, [req.data.ID], true);
+      const r = await plan(req.data.date, [req.data.ID], true);
       if (r.unassigned.length)
         req.info(`Saved as Pending: ${r.unassigned[0].reasons.join("; ")}`);
     });
