@@ -182,3 +182,19 @@ test("guests must be 1 or 2", async () => {
     );
   }
 });
+
+test("an absence needs a therapist and both dates", async () => {
+  const count = async () =>
+    (await GET("/odata/v4/booking/Absences")).data.value.length;
+  const before = await count();
+  const full = { therapist: T(1), fromDate: DAY, toDate: DAY };
+
+  for (const field of ["therapist", "fromDate", "toDate"]) {
+    await assert.rejects(
+      POST("/odata/v4/booking/reportAbsence", { ...full, [field]: undefined }),
+      /are required/,
+      `missing ${field} should be rejected`,
+    );
+  }
+  assert.strictEqual(await count(), before, "nothing was saved");
+});

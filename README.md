@@ -116,8 +116,6 @@ test/                    integration tests
 
 ## Known issues
 
-- A negative number of guests is accepted.
-- An absence without an end date is accepted but affects no bookings.
 - Cancelling a booking that does not exist reports success.
 
 ## Known limitations

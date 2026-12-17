@@ -173,6 +173,9 @@ module.exports = class BookingService extends cds.ApplicationService {
     // ---------- 1C: absence -> release affected bookings -> re-plan (substitution) ----------
     this.on("reportAbsence", async (req) => {
       const { therapist, fromDate, toDate, reason } = req.data;
+      if (!therapist || !toDate || !fromDate) {
+        return req.reject(400, "therapist, toDate, fromDate are required");
+      }
       if (toDate < fromDate)
         return req.reject(400, "toDate is before fromDate");
       await INSERT.into(E.Absences).entries({
