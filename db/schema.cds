@@ -2,39 +2,40 @@ namespace spa;
 
 using {cuid, managed} from '@sap/cds/common';
 
-type Gender            : String(10) enum {
+// ---------- Types ----------
+type Gender        : String(10) enum {
     Female;
     Male;
 }
 
-type Seniority         : String(10) enum {
+type Seniority     : String(10) enum {
     Trainee;
     Standard;
     Advanced;
 }
 
-type HandPressure      : String(10) enum {
+type Pressure      : String(10) enum {
     Light;
     Medium;
     Strong;
 }
 
-type Proficiency       : String(15) enum {
+type Proficiency   : String(15) enum {
     Basic;
     Conversational;
 }
 
-type RoomType          : String(5) enum {
+type RoomType      : String(5) enum {
     Dry;
     Wet;
 }
 
-type Role              : String(10) enum {
+type Role          : String(10) enum {
     Lead;
     Support;
 }
 
-type SchedulingChannel : String(10) enum {
+type Channel       : String(10) enum {
     Hotline;
     Mobile;
     Website;
@@ -42,39 +43,40 @@ type SchedulingChannel : String(10) enum {
     WalkIn;
 }
 
-type BookingStatus     : String(15) enum {
+type BookingStatus : String(15) enum {
     Pending;
-    Confimed;
+    Confirmed;
     NeedsReassign;
     Cancelled;
 }
 
+// ---------- Settings ----------
 entity Settings {
     key ID         : Integer;
-        autoAssign : Boolean default true; // can be switched off by the spa admin role
+        autoAssign : Boolean default true; // spa admin switch
 }
 
+// ---------- Master data ----------
 entity Customers : cuid, managed {
     name              : String(100);
     phone             : String(30);
     gender            : Gender;
-    prefferedPressure : HandPressure;
-    prefferedLanguage : String(20);
+    preferredPressure : Pressure;
+    preferredLanguage : String(20);
 }
 
 entity ServiceCategories {
     key code         : String(20);
         name         : String(100);
-        minSeniority : Seniority // lowest seniority allowed to lead this category
-
+        minSeniority : Seniority; // lowest seniority allowed to lead this category
 }
 
 entity Services : cuid {
-    code     : String(20);
-    name     : String(100);
-    category : Association to ServiceCategories;
-    duration : Integer;
-    roomType : RoomType;
+    code        : String(20);
+    name        : String(100);
+    category    : Association to ServiceCategories;
+    durationMin : Integer; // 60 / 90 / 120
+    roomType    : RoomType;
 }
 
 entity Therapists : cuid, managed {
@@ -82,19 +84,22 @@ entity Therapists : cuid, managed {
     gender     : Gender;
     seniority  : Seniority;
     active     : Boolean default true;
-    categories : Composition of many TherapistsCategories;
-    pressures  : Composition of many TherapistPressures;
-    languages  : Composition of many TherapistLanguages;
+    categories : Composition of many TherapistCategories
+                     on categories.therapist = $self;
+    pressures  : Composition of many TherapistPressures
+                     on pressures.therapist = $self;
+    languages  : Composition of many TherapistLanguages
+                     on languages.therapist = $self;
 }
 
-entity TherapistsCategories {
+entity TherapistCategories {
     key therapist : Association to Therapists;
     key category  : Association to ServiceCategories;
 }
 
 entity TherapistPressures {
     key therapist : Association to Therapists;
-    key pressure  : HandPressure;
+    key pressure  : Pressure;
 }
 
 entity TherapistLanguages {
@@ -120,7 +125,7 @@ entity Absences : cuid, managed {
 entity Rooms : cuid {
     name        : String(50);
     roomType    : RoomType;
-    isPrivate   : Boolean default false; // this option is dependent on the availability of private rooms and the booking
+    isPrivate   : Boolean default false; // private = locked to ONE booking (all beds reserved)
     prepMinutes : Integer default 10; // cleaning time after each booking
     active      : Boolean default true;
     beds        : Composition of many Beds
@@ -132,21 +137,22 @@ entity Beds : cuid {
     label : String(20);
 }
 
+// ---------- Bookings ----------
 entity Bookings : cuid, managed {
     customer           : Association to Customers;
     service            : Association to Services;
     date               : Date;
     startTime          : Time;
-    endTime            : Time;
-    guests             : Integer default 1;
+    endTime            : Time; // derived: startTime + service duration
+    guests             : Integer default 1; // 2 = couple (two therapists, private room)
     isVip              : Boolean default false;
-    pressure           : HandPressure;
-    genderPreference   : Gender;
-    languageRequired   : String(20);
+    pressure           : Pressure; // hard requirement when set
+    genderPreference   : Gender; // explicit customer request (hard)
+    languageRequired   : String(20); // only when the customer asks for it
     requestedTherapist : Association to Therapists;
     room               : Association to Rooms;
     status             : BookingStatus default 'Pending';
-    channel            : SchedulingChannel;
+    channel            : Channel;
     depositPaid        : Boolean default false;
     notes              : String(500);
     therapists         : Composition of many BookingTherapists
@@ -156,9 +162,11 @@ entity Bookings : cuid, managed {
 entity BookingTherapists {
     key booking   : Association to Bookings;
     key therapist : Association to Therapists;
-        role      : Role;
+        role      : Role; // Lead performs; Support assists / supervises
 }
 
+// ---------- Slot grid: 15-minute slots, 09:00-21:00 = 48 slots (index 0..47) ----------
+// The composite primary key is the conflict guard: the database itself rejects double booking.
 entity TherapistSlots {
     key therapist : Association to Therapists;
     key date      : Date;
