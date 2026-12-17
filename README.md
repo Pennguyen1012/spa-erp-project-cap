@@ -131,7 +131,7 @@ No known issues so far.
 - [x] Booking creation with auto-assignment
 - [x] Manual assignment, day optimizer, and absence substitution
 - [x] Fix the known issues
-- [ ] Tests for cancel, manual assignment, and couple bookings
+- [x] Tests for cancel, manual assignment, and couple bookings
 - [ ] Authentication and roles
 - [ ] Front-desk UI with a day schedule
 - [ ] Persistent database and deployment

@@ -231,3 +231,59 @@ test("cancel frees the slots and records each reason", async () => {
     assert.strictEqual(saved.cancelReason, reason);
   }
 });
+
+const newBooking = async (extra) =>
+  (
+    await POST("/odata/v4/booking/Bookings", {
+      customer_ID: C(1),
+      service_ID: S(1),
+      date: "2026-12-15",
+      ...extra,
+    })
+  ).data;
+const linksOf = async (id) =>
+  (await GET(`/odata/v4/booking/BookingTherapists?$filter=booking_ID eq ${id}`))
+    .data.value;
+const rowsOf = async (entity, id) =>
+  (await GET(`/odata/v4/booking/${entity}?$filter=booking_ID eq ${id}`)).data
+    .value;
+
+test("manual assign saves a valid choice", async () => {
+  const { ID } = await newBooking({ startTime: "12:00:00" });
+  const url = `/odata/v4/booking/Bookings(${ID})/BookingService`;
+  const { data: s } = await POST(`${url}.suggest`, {});
+  assert.ok(s.plan, "a valid choice exists");
+  const therapist = s.plan.therapists[0].id;
+
+  await POST(`${url}.assign`, {
+    therapists: [{ therapist, role: "Lead" }],
+    room: s.plan.roomId,
+  });
+
+  const saved = (await GET(`/odata/v4/booking/Bookings(${ID})`)).data;
+  assert.strictEqual(saved.status, "Confirmed");
+  assert.strictEqual(saved.room_ID, s.plan.roomId);
+  assert.deepStrictEqual(
+    (await linksOf(ID)).map((x) => x.therapist_ID),
+    [therapist],
+  );
+  assert.strictEqual(
+    (await rowsOf("TherapistSlots", ID)).length,
+    4,
+    "60 min = 4 slots",
+  );
+});
+
+test("a couple gets two therapists and a private room", async () => {
+  const { ID } = await newBooking({ startTime: "18:00:00", guests: 2 });
+  const saved = (await GET(`/odata/v4/booking/Bookings(${ID})`)).data;
+  assert.strictEqual(saved.status, "Confirmed");
+  assert.strictEqual(saved.isVip, true);
+
+  const links = await linksOf(ID);
+  assert.strictEqual(new Set(links.map((x) => x.therapist_ID)).size, 2);
+  const room = (await GET(`/odata/v4/booking/Rooms(${saved.room_ID})`)).data;
+  assert.strictEqual(room.isPrivate, true);
+  const beds = new Set((await rowsOf("BedSlots", ID)).map((x) => x.bed_ID));
+  assert.ok(beds.size >= 2, "both guests have a bed");
+});
