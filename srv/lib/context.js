@@ -104,6 +104,11 @@ async function loadDayContext(date, replanIds = []) {
 /** Booking row -> planning object. */
 function toPlanBooking(row, ctx) {
   const svc = ctx.services.get(row.service_ID);
+
+  if (!svc) {
+    throw new Error(`Booking ${row.ID}: unknown service ${row.service_ID}`);
+  }
+
   const startMin = toMin(row.startTime),
     durationMin = svc.durationMin;
   const { first, count } = slotSpan(startMin, durationMin);
@@ -139,6 +144,15 @@ async function release(bookingId) {
 
 /** Persist one assignment. therapists: [{id, role}], bedIds + slotCount from the room option. */
 async function persist(pb, date, therapists, roomId, bedIds, slotCount) {
+  if (
+    !therapists?.length ||
+    !bedIds?.length ||
+    !Number.isInteger(slotCount) ||
+    slotCount < pb.count
+  ) {
+    throw new Error(`Invalid assignment for booking ${pb.id}`);
+  }
+
   const E = cds.entities("spa");
   await INSERT.into(E.BookingTherapists).entries(
     therapists.map((t) => ({
