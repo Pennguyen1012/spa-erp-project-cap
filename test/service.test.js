@@ -166,3 +166,19 @@ test("schedule edits and deletes are blocked, notes can change", async () => {
   assert.strictEqual(saved.notes, "Window seat");
   assert.strictEqual(saved.startTime, b.startTime);
 });
+
+test("guests must be 1 or 2", async () => {
+  for (const guests of [-1, 0, 3]) {
+    await assert.rejects(
+      POST("/odata/v4/booking/Bookings", {
+        customer_ID: C(1),
+        service_ID: S(1),
+        date: "2026-12-16",
+        startTime: "10:00:00",
+        guests,
+      }),
+      /400|range|guests/i,
+      `guests=${guests} should be rejected`,
+    );
+  }
+});

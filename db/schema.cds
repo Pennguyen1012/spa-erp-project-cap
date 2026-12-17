@@ -144,7 +144,10 @@ entity Bookings : cuid, managed {
     date               : Date;
     startTime          : Time;
     endTime            : Time; // derived: startTime + service duration
-    guests             : Integer default 1; // 2 = couple (two therapists, private room)
+    guests             : Integer default 1 @assert.range: [
+        1,
+        2
+    ]; // 2 = couple (two therapists, private room)
     isVip              : Boolean default false;
     pressure           : Pressure; // hard requirement when set
     genderPreference   : Gender; // explicit customer request (hard)

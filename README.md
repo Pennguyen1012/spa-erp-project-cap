@@ -116,7 +116,6 @@ test/                    integration tests
 
 ## Known issues
 
-- Editing or deleting a booking is not blocked, and can leave time slots wrong or still reserved.
 - A negative number of guests is accepted.
 - An absence without an end date is accepted but affects no bookings.
 - Cancelling a booking that does not exist reports success.
