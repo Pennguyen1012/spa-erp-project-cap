@@ -1,15 +1,19 @@
 {
   "name": "spa-project-erp-bap",
   "version": "1.0.0",
-  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "cds-serve",
+    "watch": "cds watch",
+    "test": "node --test"
+  },
   "dependencies": {
-    "@sap/cds": "^10"
+    "@sap/cds": "^10",
+    "@cap-js/sqlite": "^3",
+    "express": "^5"
   },
   "devDependencies": {
-    "@cap-js/sqlite": "^3"
-  },
-  "scripts": {
-    "start": "cds-serve"
-  },
-  "private": true
+    "@cap-js/cds-test": "^1.0.2",
+    "@sap/cds-dk": "^10"
+  }
 }

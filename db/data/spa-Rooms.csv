@@ -1,0 +1,8 @@
+ID,name,roomType,isPrivate,prepMinutes,active
+40000000-0000-4000-8000-000000000001,Room A (shared),Dry,false,10,true
+40000000-0000-4000-8000-000000000002,Room B (shared),Dry,false,10,true
+40000000-0000-4000-8000-000000000003,Room C (shared),Dry,false,10,true
+40000000-0000-4000-8000-000000000004,Wet Room 1 (shared),Wet,false,10,true
+40000000-0000-4000-8000-000000000005,Private 1,Dry,true,10,true
+40000000-0000-4000-8000-000000000006,Private 2,Dry,true,10,true
+40000000-0000-4000-8000-000000000007,Private Wet,Wet,true,10,true
