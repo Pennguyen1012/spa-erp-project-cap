@@ -92,4 +92,5 @@ service BookingService {
 
     action optimizeDay(date: Date, apply: Boolean)                                      returns PlanResult; // 3C: plan all unassigned bookings of the day
     action reportAbsence(therapist: UUID, fromDate: Date, toDate: Date, reason: String) returns SubstitutionResult;
+    action cancel(reason: spa.CancelReason)                                             returns Bookings;
 }

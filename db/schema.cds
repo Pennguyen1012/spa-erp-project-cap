@@ -50,6 +50,11 @@ type BookingStatus : String(15) enum {
     Cancelled;
 }
 
+type CancelReason  : String(50) enum {
+    CustomerRequest;
+    NoShow;
+}
+
 // ---------- Settings ----------
 entity Settings {
     key ID         : Integer;
@@ -155,6 +160,7 @@ entity Bookings : cuid, managed {
     requestedTherapist : Association to Therapists;
     room               : Association to Rooms;
     status             : BookingStatus default 'Pending';
+    cancelReason       : CancelReason;
     channel            : Channel;
     depositPaid        : Boolean default false;
     notes              : String(500);

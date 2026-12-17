@@ -144,9 +144,21 @@ module.exports = class BookingService extends cds.ApplicationService {
       if (!row) {
         return req.reject(404, "Booking not found");
       }
-
+      if (row.status === "Cancelled") {
+        return req.reject(400, "Booking is already cancelled");
+      }
+      const { reason } = req.data;
+      if (!["CustomerRequest", "NoShow"].includes(reason)) {
+        return req.reject(
+          400,
+          "cancellation reason must be CustomerRequest or NoShow",
+        );
+      }
       await release(id);
-      await UPDATE(E.Bookings, id).set({ status: "Cancelled" });
+      await UPDATE(E.Bookings, id).set({
+        status: "Cancelled",
+        cancelReason: reason,
+      });
       return SELECT.one.from(req.subject);
     });
 
