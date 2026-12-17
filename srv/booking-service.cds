@@ -2,8 +2,8 @@ using spa from '../db/schema';
 
 type TherapistRef {
     therapist : UUID;
-    role      : String; // role: Lead/Support
-}
+    role      : String;
+} // role: Lead | Support
 
 type PlanTherapist {
     id   : UUID;
@@ -61,13 +61,13 @@ type SubstitutionResult {
 }
 
 service BookingService {
-    //master data (for CRUD)
+    // master data (CRUD)
     entity Settings            as projection on spa.Settings;
     entity Customers           as projection on spa.Customers;
     entity ServiceCategories   as projection on spa.ServiceCategories;
     entity Services            as projection on spa.Services;
     entity Therapists          as projection on spa.Therapists;
-    entity TherapistCategories as projection on spa.TherapistsCategories;
+    entity TherapistCategories as projection on spa.TherapistCategories;
     entity TherapistPressures  as projection on spa.TherapistPressures;
     entity TherapistLanguages  as projection on spa.TherapistLanguages;
     entity Shifts              as projection on spa.Shifts;
@@ -78,8 +78,8 @@ service BookingService {
 
     entity Bookings            as projection on spa.Bookings
         actions {
-            action suggest()                                         returns Suggestion;
-            action assign(therapists: many TherapistRef, room: UUID) returns Bookings;
+            action suggest()                                         returns Suggestion; // ranked candidates + best plan, nothing is written
+            action assign(therapists: many TherapistRef, room: UUID) returns Bookings; // manual assignment, validated
             action cancel()                                          returns Bookings;
         };
 
@@ -90,6 +90,6 @@ service BookingService {
     @readonly
     entity BedSlots            as projection on spa.BedSlots;
 
-    action optimizeDay(date: Date, apply: Boolean)                                      returns PlanResult; // Plan all unassigned bookings of the day
+    action optimizeDay(date: Date, apply: Boolean)                                      returns PlanResult; // 3C: plan all unassigned bookings of the day
     action reportAbsence(therapist: UUID, fromDate: Date, toDate: Date, reason: String) returns SubstitutionResult;
 }
