@@ -140,6 +140,11 @@ module.exports = class BookingService extends cds.ApplicationService {
 
     this.on("cancel", "Bookings", async (req) => {
       const id = keyOf(req.params[0]);
+      const row = await SELECT.one.from(E.Bookings).where({ ID: id });
+      if (!row) {
+        return req.reject(404, "Booking not found");
+      }
+
       await release(id);
       await UPDATE(E.Bookings, id).set({ status: "Cancelled" });
       return SELECT.one.from(req.subject);

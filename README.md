@@ -116,7 +116,7 @@ test/                    integration tests
 
 ## Known issues
 
-- Cancelling a booking that does not exist reports success.
+No known issues so far.
 
 ## Known limitations
 

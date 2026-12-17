@@ -198,3 +198,25 @@ test("an absence needs a therapist and both dates", async () => {
   }
   assert.strictEqual(await count(), before, "nothing was saved");
 });
+
+test("cancel frees the slots, and an unknown booking gives 404", async () => {
+  const slots = async (id) =>
+    (await GET(`/odata/v4/booking/TherapistSlots?$filter=booking_ID eq ${id}`))
+      .data.value;
+  const action = (id) =>
+    `/odata/v4/booking/Bookings(${id})/BookingService.cancel`;
+
+  await assert.rejects(POST(action(uid(7, 999)), {}), /404|not found/i);
+
+  const { data } = await POST("/odata/v4/booking/Bookings", {
+    customer_ID: C(1),
+    service_ID: S(1),
+    date: "2026-12-15",
+    startTime: "16:00:00",
+  });
+  assert.ok((await slots(data.ID)).length > 0, "booked before cancelling");
+  await POST(action(data.ID), {});
+  assert.strictEqual((await slots(data.ID)).length, 0);
+  const saved = (await GET(`/odata/v4/booking/Bookings(${data.ID})`)).data;
+  assert.strictEqual(saved.status, "Cancelled");
+});
