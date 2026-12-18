@@ -1,0 +1,40 @@
+{
+  "requires": {
+    "[development]": {
+      "auth": {
+        "kind": "mocked",
+        "users": {
+          "admin": {
+            "password": "admin",
+            "roles": ["Admin"]
+          },
+          "reception": {
+            "password": "reception",
+            "roles": ["FrontOffice"]
+          },
+          "shift": {
+            "password": "shift",
+            "roles": ["ShiftManager"]
+          },
+          "reception-shift": {
+            "password": "reception-shift",
+            "roles": ["FrontOffice", "ShiftManager"]
+          },
+          "customer1": {
+            "password": "customer1",
+            "roles": ["Customer"]
+          },
+          "customer2": {
+            "password": "customer2",
+            "roles": ["Customer"]
+          },
+          "nobody": {
+            "password": "nobody",
+            "roles": []
+          },
+          "*": false
+        }
+      }
+    }
+  }
+}

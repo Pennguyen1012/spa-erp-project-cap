@@ -8,6 +8,7 @@ const {
 const { optimize, options } = require("./lib/optimizer");
 const { validateAssignment } = require("./lib/rules");
 const { toMin, toTime, gridErrors } = require("./lib/time");
+const { prepareNewBooking } = require("./lib/booking-defaults");
 
 const keyOf = (p) => (p && p.ID ? p.ID : p);
 const toPlanItem = (a) => ({
@@ -64,22 +65,10 @@ module.exports = class BookingService extends cds.ApplicationService {
 
     // ---------- create: derive end time, validate the slot grid ----------
     this.before("CREATE", "Bookings", async (req) => {
-      const d = req.data;
-      const svc = await SELECT.one.from(E.Services).where({ ID: d.service_ID });
-      if (!svc) return req.error(400, "Unknown service");
-      if (!d.customer_ID) return req.error(400, "Customer is required");
-      if (!d.date || !d.startTime)
-        return req.error(400, "Date and start time are required");
-      const start = toMin(d.startTime);
-      const errs = gridErrors(start, svc.durationMin);
-      if (errs.length) return req.error(400, errs.join("; "));
-      d.endTime = toTime(start + svc.durationMin);
-      d.guests = d.guests || 1;
-      if (d.guests > 2)
-        return req.error(400, "Maximum 2 guests per booking (couple)");
-      if (d.guests === 2) d.isVip = true; // couples use private rooms
-      d.status = "Pending";
-      d.room_ID = null;
+      const error = await prepareNewBooking(req.data);
+      if (error) {
+        return req.reject(400, error);
+      }
     });
 
     // ---------- auto-assign (admin switch in Settings) ----------

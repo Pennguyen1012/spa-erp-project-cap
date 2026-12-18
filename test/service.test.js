@@ -2,7 +2,10 @@ const { test } = require("node:test");
 const assert = require("node:assert");
 const cds = require("@sap/cds");
 
-const { POST, GET, PATCH, DELETE } = cds.test(__dirname + "/..");
+const { POST, GET, PATCH, DELETE, axios } = cds.test(__dirname + "/..");
+axios.defaults.auth = { username: "reception", password: "reception" };
+const as = (name) => ({ auth: { username: name, password: name } });
+
 const uid = (p, n) =>
   `${p}0000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const T = (n) => uid(1, n),
@@ -139,12 +142,16 @@ test("reportAbsence releases the therapist and substitutes", async () => {
   assert.ok(assigned.length > 0, "needs an assigned booking");
   const busy = assigned[0].therapist_ID;
 
-  const { data } = await POST("/odata/v4/booking/reportAbsence", {
-    therapist: busy,
-    fromDate: DAY,
-    toDate: DAY,
-    reason: "Day off",
-  });
+  const { data } = await POST(
+    "/odata/v4/booking/reportAbsence",
+    {
+      therapist: busy,
+      fromDate: DAY,
+      toDate: DAY,
+      reason: "Day off",
+    },
+    as("shift"),
+  );
   assert.ok(data.affected > 0, "at least one booking was affected");
   assert.ok(
     !(await links()).some((x) => x.therapist_ID === busy),
@@ -191,7 +198,11 @@ test("an absence needs a therapist and both dates", async () => {
 
   for (const field of ["therapist", "fromDate", "toDate"]) {
     await assert.rejects(
-      POST("/odata/v4/booking/reportAbsence", { ...full, [field]: undefined }),
+      POST(
+        "/odata/v4/booking/reportAbsence",
+        { ...full, [field]: undefined },
+        as("shift"),
+      ),
       /are required/,
       `missing ${field} should be rejected`,
     );
